@@ -28,6 +28,9 @@ jobs:
   run-bot:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      # Indispensable car le dépôt GitHub utilise object-format=sha256
+      GIT_DEFAULT_HASH: sha256
 
     steps:
       - name: Checkout repository
