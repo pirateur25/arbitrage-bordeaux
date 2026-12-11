@@ -1,0 +1,123 @@
+name: PC Part-Out Cron (Bordeaux)
+
+on:
+  # Déclenché uniquement par cron-job.org (API workflow_dispatch) ou manuellement.
+  # Aucun `schedule` GitHub ici pour éviter tout double appel.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Action à exécuter"
+        required: false
+        default: "watch-once"
+        type: choice
+        options:
+          - watch-once
+          - test-telegram
+          - dry-run
+          - paper-report
+          - stop-loss
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-partout-state
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: pip install .
+
+      - name: Restore SQLite database (déduplication + Paper Trading)
+        uses: actions/cache/restore@v4
+        with:
+          path: data/arbitrage_bordeaux.db
+          key: pc-partout-db-${{ github.run_id }}
+          restore-keys: |
+            pc-partout-db-
+
+      - name: Run PC Part-Out pipeline
+        env:
+          # --- Secrets (Settings > Secrets and variables > Actions > Secrets) ---
+          IMAP_USERNAME: ${{ secrets.IMAP_USERNAME }}
+          IMAP_PASSWORD: ${{ secrets.IMAP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+
+          # --- Variables optionnelles (Settings > Secrets and variables > Actions > Variables) ---
+          PAPER_TRADING: ${{ vars.PAPER_TRADING || 'true' }}
+          PAPER_TRADING_SEND_TELEGRAM: ${{ vars.PAPER_TRADING_SEND_TELEGRAM || 'true' }}
+          IMAP_HOST: ${{ vars.IMAP_HOST || 'imap.gmail.com' }}
+          IMAP_PORT: ${{ vars.IMAP_PORT || '993' }}
+          IMAP_FOLDER: ${{ vars.IMAP_FOLDER || 'INBOX' }}
+          IMAP_SENDER_FILTER: ${{ vars.IMAP_SENDER_FILTER || 'leboncoin' }}
+          IMAP_MARK_AS_READ: ${{ vars.IMAP_MARK_AS_READ || 'true' }}
+          DEALABS_RSS_ENABLED: ${{ vars.DEALABS_RSS_ENABLED || 'true' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          URSSAF_RATE: ${{ vars.URSSAF_RATE || '0.09415' }}
+          VERSEMENT_LIBERATOIRE: ${{ vars.VERSEMENT_LIBERATOIRE || 'false' }}
+          EBAY_CHARGE_SHIPPING_TO_BUYER: ${{ vars.EBAY_CHARGE_SHIPPING_TO_BUYER || 'false' }}
+          PA_MAX_MULTIPLIER: ${{ vars.PA_MAX_MULTIPLIER || '0.63' }}
+          MIN_NET_PROFIT_EUR: ${{ vars.MIN_NET_PROFIT_EUR || '180.0' }}
+          MIN_CONFIDENCE: ${{ vars.MIN_CONFIDENCE || '7' }}
+          EBAY_API_ENABLED: ${{ vars.EBAY_API_ENABLED || 'false' }}
+          SQLITE_DB_PATH: data/arbitrage_bordeaux.db
+        run: |
+          MODE="${{ inputs.mode || 'watch-once' }}"
+          mkdir -p data
+          case "$MODE" in
+            watch-once)
+              pc-partout watch --once
+              ;;
+            test-telegram)
+              pc-partout test-telegram
+              ;;
+            dry-run)
+              pc-partout watch --dry-run
+              ;;
+            paper-report)
+              pc-partout paper-report --hours 72
+              ;;
+            stop-loss)
+              pc-partout stop-loss --notify
+              ;;
+            *)
+              echo "Mode inconnu: $MODE"
+              exit 1
+              ;;
+          esac
+
+      - name: Check if SQLite database exists
+        id: check_db
+        if: always()
+        run: |
+          if [ -f data/arbitrage_bordeaux.db ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save SQLite database to cache
+        if: always() && steps.check_db.outputs.exists == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/arbitrage_bordeaux.db
+          key: pc-partout-db-${{ github.run_id }}

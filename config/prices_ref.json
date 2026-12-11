@@ -1,0 +1,137 @@
+{
+  "reference_date": "2026-12",
+  "market": "Bordeaux / Talence (France) — Arbitrage PC Gamer Part-Out",
+  "fiscal_rules": {
+    "urssaf_acre_rate": 0.09415,
+    "urssaf_post_acre_rate": 0.12415,
+    "versement_liberatoire_rate": 0.01,
+    "ebay_pro_category_id": "175673",
+    "ebay_fee_ht_rate": 0.0785,
+    "ebay_vat_reverse_charge_multiplier": 1.20,
+    "ebay_fee_ttc_rate": 0.0942,
+    "ebay_fixed_fee_ttc_eur": 0.42,
+    "ebay_charge_shipping_to_buyer": false,
+    "ebay_shipping_mondial_relay_eur": {
+      "ram_ddr5": 4.15,
+      "ram_ddr4": 4.15,
+      "cpu": 4.15,
+      "motherboard": 5.99,
+      "cpu_mb_bundle": 5.99,
+      "default": 5.49
+    },
+    "lbc_hand_fee_rate": 0.0,
+    "lbc_hand_shipping_eur": 0.0,
+    "pa_max_multiplier": 0.63,
+    "min_net_profit_eur": 180.0,
+    "min_confidence": 7
+  },
+  "stop_loss_rules": {
+    "j10_days": 10,
+    "j10_discount_pct": 0.08,
+    "j21_days": 21,
+    "j21_mode": "breakeven",
+    "ssd_nvme_warn_days": 5,
+    "ssd_nvme_max_hold_days": 7
+  },
+  "ssd_nvme_policy": {
+    "warning": "Prix NAND en baisse fin 2026 : ne jamais surévaluer les SSD NVMe et prévoir un écoulement < 7 jours.",
+    "max_conservative_per_tb_eur": 45.0,
+    "max_conservative_total_eur": 90.0
+  },
+  "reference_prices_eur": {
+    "ram": {
+      "DDR5 32 Go 6000 MHz": {
+        "low": 290,
+        "high": 330,
+        "channel": "ebay_pro",
+        "shipping_eur": 4.15
+      },
+      "DDR5 64 Go": {
+        "low": 620,
+        "high": 720,
+        "channel": "ebay_pro",
+        "shipping_eur": 4.15
+      },
+      "DDR4 32 Go": {
+        "low": 130,
+        "high": 160,
+        "channel": "ebay_pro",
+        "shipping_eur": 4.15
+      }
+    },
+    "gpu": {
+      "RTX 4070 12 Go": {
+        "low": 410,
+        "high": 440,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RTX 4070 Super": {
+        "low": 490,
+        "high": 530,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RTX 4080": {
+        "low": 750,
+        "high": 830,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RTX 5070": {
+        "low": 680,
+        "high": 750,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RTX 5070 Ti": {
+        "low": 1350,
+        "high": 1460,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RTX 5080": {
+        "low": 1750,
+        "high": 1890,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      },
+      "RX 7800 XT": {
+        "low": 390,
+        "high": 430,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0
+      }
+    },
+    "cpu_mb_bundle": {
+      "Ryzen 7 7700X / 7800X3D + CM B650": {
+        "low": 280,
+        "high": 410,
+        "channel": "ebay_pro",
+        "shipping_eur": 5.99
+      },
+      "Ryzen 7 7700X + CM B650": {
+        "low": 280,
+        "high": 320,
+        "channel": "ebay_pro",
+        "shipping_eur": 5.99
+      },
+      "Ryzen 7 7800X3D + CM B650": {
+        "low": 370,
+        "high": 410,
+        "channel": "ebay_pro",
+        "shipping_eur": 5.99
+      }
+    },
+    "residual_block": {
+      "Boîtier + Alim 750W Gold + SSD 1 To": {
+        "low": 140,
+        "high": 170,
+        "channel": "lbc_hand",
+        "shipping_eur": 0.0,
+        "note": "Écoulement SSD < 7 jours impératif (baisse NAND fin 2026)"
+      }
+    }
+  }
+}
+
