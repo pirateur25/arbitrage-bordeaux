@@ -388,6 +388,12 @@ class ImapWatcher:
                 search_criteria.extend(["FROM", f'"{self.settings.imap_sender_filter}"'])
             status, data = conn.search(None, *search_criteria)
             if status != "OK" or not data or not data[0]:
+                logger.info(
+                    "IMAP connecté (%s/%s) : 0 nouvel email correspondant (%s).",
+                    self.settings.imap_host,
+                    self.settings.imap_folder,
+                    self.settings.imap_sender_filter or "tous",
+                )
                 return []
 
             msg_ids = data[0].split()[-self.settings.imap_max_emails_per_poll :]
@@ -411,6 +417,13 @@ class ImapWatcher:
                 if self.settings.imap_mark_as_read:
                     conn.store(msg_id, "+FLAGS", "\\Seen")
 
+            logger.info(
+                "IMAP connecté (%s/%s) : %d email(s) traité(s), %d annonce(s) extraite(s).",
+                self.settings.imap_host,
+                self.settings.imap_folder,
+                len(msg_ids),
+                len(listings),
+            )
             return listings
         finally:
             if conn is not None:

@@ -83,6 +83,18 @@ class PartOutPipeline:
                 msg = format_pc_partout_alert(evaluation, paper_mode=self.paper_mode)
                 alert_sent = self.notifier.send_message(msg)
 
+        logger.info(
+            "Évalué [%s] '%s' | PA=%s € | PA_max=%.0f € | NET=%+.2f € | Conf=%d/10 | Alerte=%s%s",
+            listing.source,
+            listing.title[:70],
+            f"{listing.price_eur:.0f}" if listing.price_eur is not None else "?",
+            evaluation.financials.pa_max_eur,
+            evaluation.financials.net_profit_eur,
+            evaluation.estimate.confidence_0_to_10,
+            "OUI" if evaluation.should_alert else "NON",
+            f" ({'; '.join(evaluation.rejection_reasons)})" if evaluation.rejection_reasons else "",
+        )
+
         self.db.record_paper_trade(
             module=MODULE_NAME,
             source=listing.source,

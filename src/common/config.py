@@ -79,8 +79,9 @@ class Settings(BaseModel):
     dealabs_rss_enabled: bool = True
     dealabs_rss_urls: list[str] = Field(
         default_factory=lambda: [
-            "https://www.dealabs.com/rss/groupe/ordinateurs-fixes",
+            "https://www.dealabs.com/rss/groupe/ordinateurs-de-bureau",
             "https://www.dealabs.com/rss/groupe/informatique",
+            "https://www.dealabs.com/rss/groupe/cartes-graphiques",
         ]
     )
 
@@ -168,8 +169,9 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         dealabs_rss_urls=_parse_csv_list(
             env.get("DEALABS_RSS_URLS"),
             [
-                "https://www.dealabs.com/rss/groupe/ordinateurs-fixes",
+                "https://www.dealabs.com/rss/groupe/ordinateurs-de-bureau",
                 "https://www.dealabs.com/rss/groupe/informatique",
+                "https://www.dealabs.com/rss/groupe/cartes-graphiques",
             ],
         ),
         gemini_api_key=_env_str(env, "GEMINI_API_KEY", ""),
