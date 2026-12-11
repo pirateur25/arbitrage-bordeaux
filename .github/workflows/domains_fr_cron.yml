@@ -1,0 +1,120 @@
+name: Domains FR Audit Cron (SEO .fr)
+
+on:
+  # Déclenché uniquement par cron-job.org (API workflow_dispatch) ou manuellement.
+  # Aucun `schedule` GitHub pour éviter tout double appel.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Action Module B à exécuter"
+        required: false
+        default: "audit-imap"
+        type: choice
+        options:
+          - audit-imap
+          - test-telegram
+          - dry-run
+          - paper-report
+          - stop-loss
+
+permissions:
+  contents: read
+
+concurrency:
+  group: domains-fr-state
+  cancel-in-progress: false
+
+jobs:
+  run-domains-fr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Indispensable car le dépôt GitHub utilise object-format=sha256
+      GIT_DEFAULT_HASH: sha256
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e .
+
+      - name: Restore SQLite database (déduplication + Paper Trading)
+        uses: actions/cache/restore@v4
+        with:
+          path: data/arbitrage_bordeaux.db
+          key: domains-fr-db-${{ github.run_id }}
+          restore-keys: |
+            domains-fr-db-
+
+      - name: Run Module B (Domains FR)
+        env:
+          IMAP_USERNAME: ${{ secrets.IMAP_USERNAME }}
+          IMAP_PASSWORD: ${{ secrets.IMAP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+          PAPER_TRADING: ${{ vars.PAPER_TRADING || 'true' }}
+          PAPER_TRADING_SEND_TELEGRAM: ${{ vars.PAPER_TRADING_SEND_TELEGRAM || 'true' }}
+          IMAP_HOST: ${{ vars.IMAP_HOST || 'imap.gmail.com' }}
+          IMAP_PORT: ${{ vars.IMAP_PORT || '993' }}
+          IMAP_FOLDER: ${{ vars.IMAP_FOLDER || 'INBOX' }}
+          IMAP_MARK_AS_READ: ${{ vars.IMAP_MARK_AS_READ || 'true' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          URSSAF_RATE: ${{ vars.URSSAF_RATE || '0.09415' }}
+          VERSEMENT_LIBERATOIRE: ${{ vars.VERSEMENT_LIBERATOIRE || 'false' }}
+          DOMAINS_VAT_RATE: ${{ vars.DOMAINS_VAT_RATE || '0.20' }}
+          DOMAINS_RESALE_FEE_RATE: ${{ vars.DOMAINS_RESALE_FEE_RATE || '0.0' }}
+          DOMAINS_MIN_NET_PROFIT_EUR: ${{ vars.DOMAINS_MIN_NET_PROFIT_EUR || '75.0' }}
+          DOMAINS_MIN_SCORE: ${{ vars.DOMAINS_MIN_SCORE || '7' }}
+          DOMAINS_IMAP_SENDER_FILTERS: ${{ vars.DOMAINS_IMAP_SENDER_FILTERS || 'kifdom,webexpire,milodomain' }}
+          SQLITE_DB_PATH: data/arbitrage_bordeaux.db
+        run: |
+          MODE="${{ inputs.mode || 'audit-imap' }}"
+          mkdir -p data
+          case "$MODE" in
+            audit-imap)
+              domains-fr audit --imap
+              ;;
+            test-telegram)
+              domains-fr test-telegram
+              ;;
+            dry-run)
+              domains-fr audit --dry-run
+              ;;
+            paper-report)
+              domains-fr paper-report --hours 168
+              ;;
+            stop-loss)
+              domains-fr stop-loss --notify
+              ;;
+            *)
+              echo "Mode inconnu: $MODE"
+              exit 1
+              ;;
+          esac
+
+      - name: Check if SQLite database exists
+        id: check_db
+        if: always()
+        run: |
+          if [ -f data/arbitrage_bordeaux.db ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save SQLite database to cache
+        if: always() && steps.check_db.outputs.exists == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/arbitrage_bordeaux.db
+          key: domains-fr-db-${{ github.run_id }}

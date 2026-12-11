@@ -111,6 +111,18 @@ class Settings(BaseModel):
     ebay_marketplace_id: str = "EBAY_FR"
     ebay_daily_call_limit: int = Field(default=5000, ge=1)
 
+    # Module B — Domaines expirés SEO .fr
+    domains_vat_rate: float = Field(default=0.20, ge=0.0, le=0.5)
+    domains_resale_fee_rate: float = Field(default=0.0, ge=0.0, le=0.5)
+    domains_min_net_profit_eur: float = Field(default=75.0, ge=0.0)
+    domains_min_score: int = Field(default=7, ge=0, le=10)
+    domains_imap_sender_filters: list[str] = Field(
+        default_factory=lambda: ["kifdom", "webexpire", "milodomain"]
+    )
+    domains_wayback_delay_seconds: float = Field(default=1.2, ge=0.0)
+    domains_inpi_api_enabled: bool = True
+    domains_inpi_api_url: str = "https://data.inpi.fr/search"
+
     @property
     def effective_urssaf_rate(self) -> float:
         """Taux URSSAF effectif (inclut +1% si versement libératoire activé)."""
@@ -191,6 +203,17 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         ebay_client_secret=_env_str(env, "EBAY_CLIENT_SECRET", ""),
         ebay_marketplace_id=_env_str(env, "EBAY_MARKETPLACE_ID", "EBAY_FR"),
         ebay_daily_call_limit=_env_int(env, "EBAY_DAILY_CALL_LIMIT", 5000),
+        domains_vat_rate=_env_float(env, "DOMAINS_VAT_RATE", 0.20),
+        domains_resale_fee_rate=_env_float(env, "DOMAINS_RESALE_FEE_RATE", 0.0),
+        domains_min_net_profit_eur=_env_float(env, "DOMAINS_MIN_NET_PROFIT_EUR", 75.0),
+        domains_min_score=_env_int(env, "DOMAINS_MIN_SCORE", 7),
+        domains_imap_sender_filters=_parse_csv_list(
+            env.get("DOMAINS_IMAP_SENDER_FILTERS"),
+            ["kifdom", "webexpire", "milodomain"],
+        ),
+        domains_wayback_delay_seconds=_env_float(env, "DOMAINS_WAYBACK_DELAY_SECONDS", 1.2),
+        domains_inpi_api_enabled=_parse_bool(env.get("DOMAINS_INPI_API_ENABLED"), True),
+        domains_inpi_api_url=_env_str(env, "DOMAINS_INPI_API_URL", "https://data.inpi.fr/search"),
     )
 
 

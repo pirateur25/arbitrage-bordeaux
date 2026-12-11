@@ -25,6 +25,7 @@ dev = [
 [project.scripts]
 pc-partout = "src.pc_partout.runner:main"
 pc-listing = "src.pc_partout.listing_helper:main"
+domains-fr = "src.domains_fr.runner:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

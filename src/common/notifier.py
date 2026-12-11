@@ -134,8 +134,8 @@ class TelegramNotifier:
         for al in alert_list:
             icon = (
                 "🔴"
-                if al.alert_type == "J+21_LIQUIDATION"
-                else ("🟠" if al.alert_type == "J+10_PRICE_CUT" else "⚡")
+                if al.alert_type.endswith("_LIQUIDATION")
+                else ("🟠" if al.alert_type.endswith("_PRICE_CUT") else "⚡")
             )
             lines.append(
                 f"{icon} <b>{escape_html(al.label)}</b> [{escape_html(al.module)}]\n"

@@ -494,9 +494,10 @@ class ArbitrageDB:
         urssaf_rate: float = 0.09415,
         ebay_fee_ttc_rate: float = 0.0942,
         ebay_fixed_fee_ttc_eur: float = 0.42,
+        custom_commission_rate: float | None = None,
         liquidated: bool = False,
     ) -> dict[str, Any]:
-        """Enregistre la vente d'une pièce avec calcul fiscal & eBay exact en Decimal."""
+        """Enregistre la vente d'une pièce/domaine avec calcul fiscal & commission exact en Decimal."""
         row = self._conn.execute(
             "SELECT * FROM inventory_items WHERE id = ?", (item_id,)
         ).fetchone()
@@ -509,7 +510,9 @@ class ArbitrageDB:
         allocated_pa = _r2(_d(row["allocated_pa_eur"]))
 
         ca_brut = _r2(sale_price + shipping_charged)
-        if row["channel"] == "ebay_pro":
+        if custom_commission_rate is not None:
+            ebay_fee_ttc = _r2(ca_brut * _d(custom_commission_rate))
+        elif row["channel"] == "ebay_pro":
             ebay_fee_ttc = _r2(ca_brut * _d(ebay_fee_ttc_rate) + _d(ebay_fixed_fee_ttc_eur))
         else:
             ebay_fee_ttc = Decimal("0.00")
@@ -758,7 +761,7 @@ class ArbitrageDB:
                         category=row["category"],
                         channel=row["channel"],
                         age_days=age_days,
-                        alert_type="J+21_LIQUIDATION",
+                        alert_type=f"J+{j21_days}_LIQUIDATION",
                         current_listed_price_eur=float(listed),
                         recommended_price_eur=float(breakeven),
                         allocated_pa_eur=float(allocated_pa),
@@ -769,6 +772,7 @@ class ArbitrageDB:
                 )
             elif age_days >= j10_days:
                 discounted = _r2(listed * (Decimal("1") - _d(j10_discount_pct)))
+                discount_label = int(round(j10_discount_pct * 100))
                 alerts.append(
                     StopLossAlert(
                         item_id=int(row["id"]),
@@ -778,12 +782,12 @@ class ArbitrageDB:
                         category=row["category"],
                         channel=row["channel"],
                         age_days=age_days,
-                        alert_type="J+10_PRICE_CUT",
+                        alert_type=f"J+{j10_days}_PRICE_CUT",
                         current_listed_price_eur=float(listed),
                         recommended_price_eur=float(discounted),
                         allocated_pa_eur=float(allocated_pa),
                         action_label=(
-                            f"J+{age_days} : Appliquer -8 % ({float(listed):.2f} € -> {float(discounted):.2f} €)"
+                            f"J+{age_days} : Appliquer -{discount_label} % ({float(listed):.2f} € -> {float(discounted):.2f} €)"
                         ),
                     )
                 )
