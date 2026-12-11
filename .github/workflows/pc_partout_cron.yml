@@ -44,7 +44,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install dependencies
-        run: pip install .
+        run: pip install -e .
 
       - name: Restore SQLite database (déduplication + Paper Trading)
         uses: actions/cache/restore@v4

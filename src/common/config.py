@@ -11,7 +11,18 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+def _detect_project_root() -> Path:
+    """Détecte la racine du projet (compatible install éditable `pip install -e .` et wheel `pip install .`)."""
+    pkg_parent = Path(__file__).resolve().parents[2]
+    if (pkg_parent / "config" / "prices_ref.json").is_file():
+        return pkg_parent
+    cwd = Path.cwd()
+    if (cwd / "config" / "prices_ref.json").is_file():
+        return cwd
+    return cwd
+
+
+PROJECT_ROOT = _detect_project_root()
 
 
 def _parse_bool(value: str | None, default: bool) -> bool:
@@ -119,23 +130,24 @@ class Settings(BaseModel):
 
 
 def _resolve_path(raw: str | None, default_path: Path) -> Path:
-    if not raw:
+    if not raw or not raw.strip():
         return default_path
-    p = Path(raw).expanduser()
+    p = Path(raw.strip()).expanduser()
     if not p.is_absolute():
-        return PROJECT_ROOT / p
+        return _detect_project_root() / p
     return p
 
 
 def load_settings(env_file: Path | str | None = None) -> Settings:
     """Charge les paramètres depuis `.env` et les variables d'environnement."""
-    dotenv_path = Path(env_file) if env_file else PROJECT_ROOT / ".env"
+    root = _detect_project_root()
+    dotenv_path = Path(env_file) if env_file else root / ".env"
     if dotenv_path.exists():
         load_dotenv(dotenv_path=dotenv_path, override=False)
 
     env = os.environ
-    default_db = PROJECT_ROOT / "data" / "arbitrage_bordeaux.db"
-    default_prices = PROJECT_ROOT / "config" / "prices_ref.json"
+    default_db = root / "data" / "arbitrage_bordeaux.db"
+    default_prices = root / "config" / "prices_ref.json"
 
     return Settings(
         paper_trading=_parse_bool(env.get("PAPER_TRADING"), True),
@@ -182,7 +194,7 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
 
 def load_prices_ref(path: Path | str | None = None) -> dict[str, Any]:
     """Charge le référentiel conservateur des prix occasion (config/prices_ref.json)."""
-    ref_path = Path(path) if path else PROJECT_ROOT / "config" / "prices_ref.json"
+    ref_path = Path(path) if path else _detect_project_root() / "config" / "prices_ref.json"
     with ref_path.open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
