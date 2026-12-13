@@ -416,6 +416,7 @@ def _cmd_audit(args: argparse.Namespace, settings: Settings) -> int:
 def _cmd_paper_report(args: argparse.Namespace, settings: Settings) -> int:
     with ArbitrageDB(settings.sqlite_db_path) as db:
         summary = db.get_paper_trading_summary(module=MODULE_NAME, hours=args.hours)
+        trades = db.get_paper_trades(module=MODULE_NAME, hours=args.hours, only_qualifying=False)
         print(f"📊 JOURNAL PAPER TRADING ({summary['window_hours']}h) — Module {summary['module']}")
         print(f"  • Domaines audités           : {summary['total_analyzed']}")
         print(f"  • Opportunités qualifiées    : {summary['qualifying_deals']}")
@@ -424,6 +425,20 @@ def _cmd_paper_report(args: argparse.Namespace, settings: Settings) -> int:
         print(f"  • Gain net moyen (qualifiés) : +{summary['avg_qualifying_net_profit_eur']:.2f} €")
         print(f"  • Meilleur gain net détecté  : +{summary['max_qualifying_net_profit_eur']:.2f} €")
         print(f"  • Score moyen                : {summary['avg_confidence']:.2f}/10")
+        if trades:
+            ranked = sorted(
+                trades,
+                key=lambda x: (x["would_alert"], x["estimated_net_profit_eur"], x["confidence_score"]),
+                reverse=True,
+            )[:15]
+            print(f"\n🔎 TOP {len(ranked)} DOMAINES AUDITÉS :")
+            for idx, t in enumerate(ranked, start=1):
+                flags_str = ", ".join(t["red_flags"][:2]) if t["red_flags"] else "aucun"
+                print(
+                    f"  {idx:2d}. {t['title']} ({t['location']}) | PA_TTC={t['asking_price_eur']:.2f} € | "
+                    f"PA_max={t['pa_max_eur']:.2f} € | NET={t['estimated_net_profit_eur']:+.2f} € | "
+                    f"Score={t['confidence_score']}/10 | Flags=[{flags_str}]"
+                )
     return 0
 
 

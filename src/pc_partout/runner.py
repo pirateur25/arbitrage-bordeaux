@@ -410,14 +410,66 @@ def _cmd_watch(args: argparse.Namespace, settings: Settings) -> int:
 def _cmd_paper_report(args: argparse.Namespace, settings: Settings) -> int:
     with ArbitrageDB(settings.sqlite_db_path) as db:
         summary = db.get_paper_trading_summary(module=MODULE_NAME, hours=args.hours)
+        trades = db.get_paper_trades(module=MODULE_NAME, hours=args.hours, only_qualifying=False)
+
+        by_source: dict[str, int] = {}
+        for t in trades:
+            src = str(t.get("source", "unknown"))
+            by_source[src] = by_source.get(src, 0) + 1
+
         print(f"📊 JOURNAL PAPER TRADING ({summary['window_hours']}h) — Module {summary['module']}")
         print(f"  • Annonces analysées         : {summary['total_analyzed']}")
+        if by_source:
+            src_txt = " | ".join(f"{k}: {v}" for k, v in sorted(by_source.items()))
+            print(f"  • Répartition par source     : {src_txt}")
         print(f"  • Opportunités qualifiées    : {summary['qualifying_deals']}")
         print(f"  • Alertes Telegram envoyées  : {summary['alerts_sent']}")
         print(f"  • Cadence qualifiée / 24h    : {summary['qualifying_deals_per_24h']}")
         print(f"  • Gain net moyen (qualifiées): +{summary['avg_qualifying_net_profit_eur']:.2f} €")
         print(f"  • Meilleur gain net détecté  : +{summary['max_qualifying_net_profit_eur']:.2f} €")
         print(f"  • Confiance moyenne          : {summary['avg_confidence']:.2f}/10")
+
+        if trades:
+            top_n = max(1, getattr(args, "top", 15))
+            ranked = sorted(
+                trades,
+                key=lambda x: (
+                    x["would_alert"],
+                    x["confidence_score"] >= settings.min_confidence,
+                    x["estimated_net_profit_eur"],
+                    x["confidence_score"],
+                ),
+                reverse=True,
+            )[:top_n]
+
+            print(f"\n🔎 TOP {len(ranked)} ANNONCES ÉVALUÉES (diagnostic calibration) :")
+            for idx, t in enumerate(ranked, start=1):
+                pa_str = (
+                    f"{t['asking_price_eur']:.0f} €"
+                    if t["asking_price_eur"] is not None
+                    else "None"
+                )
+                flags_str = ", ".join(t["red_flags"][:3]) if t["red_flags"] else "aucun"
+                print(
+                    f"  {idx:2d}. [{t['source']}] {t['title'][:65]}\n"
+                    f"      PA={pa_str} | PA_max={t['pa_max_eur']:.0f} € | CA={t['estimated_ca_brut_eur']:.0f} € | "
+                    f"NET={t['estimated_net_profit_eur']:+.2f} € | Conf={t['confidence_score']}/10 | "
+                    f"Loc='{t['location']}' | Flags=[{flags_str}]"
+                )
+
+            lbc_trades = [t for t in trades if t.get("source") == "leboncoin_imap"]
+            if lbc_trades:
+                print(f"\n📩 DERNIÈRES ANNONCES LEBONCOIN IMAP ({len(lbc_trades)} total, 10 plus récentes) :")
+                for idx, t in enumerate(lbc_trades[:10], start=1):
+                    pa_str = (
+                        f"{t['asking_price_eur']:.0f} €"
+                        if t["asking_price_eur"] is not None
+                        else "None"
+                    )
+                    print(
+                        f"  {idx:2d}. '{t['title'][:65]}' | PA={pa_str} | CA={t['estimated_ca_brut_eur']:.0f} € | "
+                        f"NET={t['estimated_net_profit_eur']:+.2f} € | Conf={t['confidence_score']}/10 | URL={t['url'][:60]}"
+                    )
     return 0
 
 
@@ -570,6 +622,7 @@ def build_parser() -> argparse.ArgumentParser:
     # paper-report
     p_paper = sub.add_parser("paper-report", help="Affiche le bilan du Paper Trading (48-72h)")
     p_paper.add_argument("--hours", type=int, default=72, help="Fenêtre d'analyse en heures (défaut 72)")
+    p_paper.add_argument("--top", type=int, default=15, help="Nombre d'annonces détaillées à afficher (défaut 15)")
 
     # stop-loss
     p_sl = sub.add_parser("stop-loss", help="Vérifie les alertes Stop-Loss Stock (J+10 / J+21 / SSD)")
